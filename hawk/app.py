@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLUG_DELAY_MS = 1500  # give a new camera time to start and get its permissions
 OPEN_DELAY_MS = 2000  # after an app opens the camera, let it finish setting up before checking
 REPEAT_S = 15.0       # the same fix twice within this long means the camera won't keep it
+WATCH_RETRY_S = 30    # how often to try again when Linux has no file watchers free
 
 
 class HawkApp(Adw.Application):
@@ -29,6 +30,7 @@ class HawkApp(Adw.Application):
         self.plug_id = 0
         self.monitor = None
         self.guard = None
+        self.watch_retry_id = 0
         self.open_ids = {}
         self.last_fix = {}
         self.held = False
@@ -109,19 +111,46 @@ class HawkApp(Adw.Application):
         self.set_accels_for_action('win.toggle-preview', ['<Control>p'])
         self.set_accels_for_action('win.save-preset', ['<Control>s'])
 
-        # Watch /dev for cameras coming and going.
-        self.monitor = Gio.File.new_for_path('/dev').monitor_directory(Gio.FileMonitorFlags.NONE, None)
-        self.monitor.connect('changed', self._on_dev_changed)
         cams = V.list_cameras()
         self.known = {c.bus_info for c in cams}
         if self.store['reapply']:
             for info in cams:
                 self._restore(info)
-        # Watch each camera for other apps opening it.
-        self.guard = Guard(self._on_camera_opened)
-        self.guard.watch([c.path for c in cams])
+        self._start_watching(cams)
         if self.background:
             self._stay()
+
+    def _start_watching(self, cams):
+        """Watches /dev for cameras coming and going, and each camera for other apps opening it.
+
+        Linux gives each user a limited number of these watchers, and a busy login can use them
+        all up. Hawk then keeps running and tries again every WATCH_RETRY_S seconds.
+        Returns True once both are watching."""
+        if self.monitor is None:
+            try:
+                self.monitor = Gio.File.new_for_path('/dev').monitor_directory(
+                    Gio.FileMonitorFlags.NONE, None)
+                self.monitor.connect('changed', self._on_dev_changed)
+            except GLib.Error as e:
+                self.monitor = None
+                print(f'hawk: cannot watch for cameras being plugged in yet: {e.message}', file=sys.stderr)
+        if self.guard is None or self.guard.fd is None:
+            self.guard = Guard(self._on_camera_opened)
+            if self.guard.fd is None:
+                print('hawk: cannot watch for other apps opening the camera yet', file=sys.stderr)
+        self.guard.watch([c.path for c in cams])
+        if self.monitor is not None and self.guard.fd is not None:
+            return True
+        if not self.watch_retry_id:
+            self.watch_retry_id = GLib.timeout_add_seconds(WATCH_RETRY_S, self._retry_watching)
+        return False
+
+    def _retry_watching(self):
+        self.watch_retry_id = 0
+        if self._start_watching(V.list_cameras()):
+            print('hawk: watching cameras now', file=sys.stderr)
+            self._after_plug()  # a camera may have come or gone while nothing was watching
+        return False
 
     def _stay(self):
         """Keeps running without a window, so your settings hold while other apps use the camera."""
