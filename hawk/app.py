@@ -92,7 +92,11 @@ class HawkApp(Adw.Application):
     def do_startup(self):
         Adw.Application.do_startup(self)
         from . import sedge
+        from .sedge import picker
         sedge.apply()
+        # The theme, light or dark, and accent picked in the main menu (kept in theme.json).
+        self.theme_store = picker.FileStore(APP_ID)
+        self.theme = picker.ThemeManager(self.theme_store)
         provider = Gtk.CssProvider()
         provider.load_from_path(os.path.join(HERE, 'style.css'))
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,

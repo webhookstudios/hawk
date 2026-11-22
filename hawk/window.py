@@ -80,8 +80,13 @@ class HawkWindow(Adw.ApplicationWindow):
         about = Gio.Menu()
         about.append('About Hawk', 'app.about')
         menu.append_section(None, about)
-        header.pack_end(Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
-                                       tooltip_text='Main menu', primary=True))
+        menu_button = Gtk.MenuButton(icon_name='open-menu-symbolic', menu_model=menu,
+                                     tooltip_text='Main menu', primary=True)
+        header.pack_end(menu_button)
+        # Theme, light or dark, and accent at the top of the menu. The preview isn't tinted.
+        from .sedge import picker
+        self.menu_button = menu_button
+        self.theme_picker = picker.add_to_menu(menu_button, self.app.theme_store)
 
         # Left: preview and position presets
         self.picture = Gtk.Picture(paintable=self.preview.paintable,
