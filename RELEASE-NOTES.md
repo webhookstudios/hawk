@@ -1,11 +1,12 @@
-# Hawk 1.1.4
+# Hawk 1.2.0
 
-A new app icon. Everything else works exactly as before.
+Hawk now has a theme picker. Everything else works as before.
 
-- The app icon is redrawn in the new Sedge style: a teal tile with a light symbol, the same size as before in the dock and the app grid.
+- The main menu starts with a theme picker: twelve color themes, light, dark or system for the Sedge theme, and ten accent colors. The camera preview is never tinted.
+- Hawk no longer crashes at startup when the system has no file watchers free. It keeps running, tries again every 30 seconds, and then picks up any camera plugged in meanwhile.
 
 Install:
 
 ```bash
-sudo apt install ./hawk_1.1.4_all.deb
+sudo apt install ./hawk_1.2.0_all.deb
 ```
