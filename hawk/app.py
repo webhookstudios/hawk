@@ -97,7 +97,7 @@ class HawkApp(Adw.Application):
         from .sedge import picker
         sedge.apply()
         # The theme, light or dark, and accent picked in the main menu (kept in theme.json).
-        self.theme_store = picker.FileStore(APP_ID)
+        self.theme_store = picker.SharedStore(APP_ID, 'Hawk', picker.FileStore(APP_ID))
         self.theme = picker.ThemeManager(self.theme_store)
         provider = Gtk.CssProvider()
         provider.load_from_path(os.path.join(HERE, 'style.css'))
